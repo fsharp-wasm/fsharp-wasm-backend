@@ -7,8 +7,8 @@ on:
 
 env:
   # fixed revisions of what the build takes from other repositories (replace the compiler by a release binary when there is one)
-  COMPILER_REF: daf1a3218dc4b53f76b91da3565c3d3edec3ab0a
-  CORE_REF: 529ec49eb4d740e403a4725bcd881620fa8b74d0
+  COMPILER_REF: dc412bb2b440cf41a574974cda687377afee18eb
+  CORE_REF: 18d4287986a72e4edb93c59c1f75a2e7c3c734ed
   # the canvas client (demos/ghost-todo-canvas) builds on the widgets and the browser glue
   GRAPHICS_REF: 3b147944f94916639962af4c8a4a7008ce0508ba
   RUNTIME_REF: dc56bd70aba3bbf23ae8ad82d5ffc6dd8e4106e2

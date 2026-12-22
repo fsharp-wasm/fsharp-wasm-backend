@@ -1,9 +1,5 @@
-# source build/env.sh — the environment of a build in this repository.
-#   FSHARP_WASM_CORE_DIR  a checkout of fsharp-wasm-core (default: the submodule lib/fsharp-wasm-core)
-#   FSHARP_GRAPHICS_DIR   a checkout of fsharp-wasm-graphics (default: lib/graphics)  — only the canvas client
-#   FSHARP_RUNTIME_DIR    a checkout of fsharp-wasm-runtime (default: lib/runtime)    — only the canvas client
-_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-export FSHARP_WASM_CORE_DIR="${FSHARP_WASM_CORE_DIR:-$_root/lib/fsharp-wasm-core}"
-export FSHARP_GRAPHICS_DIR="${FSHARP_GRAPHICS_DIR:-$_root/lib/graphics}"
-export FSHARP_RUNTIME_DIR="${FSHARP_RUNTIME_DIR:-$_root/lib/runtime}"
-unset _root
+# source build/env.sh — the environment of a build in this repository: the shared one of the core, tools/fw/env.sh (the layers under lib/ and their variables).
+#
+# The core is the submodule lib/fsharp-wasm-core, or the checkout FSHARP_WASM_CORE_DIR names (CI checks it out next to the repository):
+#   git submodule update --init            # the layers this repository stands on, under lib/
+source "${FSHARP_WASM_CORE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/fsharp-wasm-core}/tools/fw/env.sh"
