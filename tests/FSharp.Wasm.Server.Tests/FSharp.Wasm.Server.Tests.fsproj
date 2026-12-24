@@ -11,6 +11,7 @@
     <Compile Include="ShadowTests.fs" />
     <Compile Include="CanvasClientTests.fs" />
     <Compile Include="PlatformTests.fs" />
+    <Compile Include="GraphTests.fs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,6 +24,7 @@
   <ItemGroup>
     <!-- the portable layer and the demo built on it, and the .NET reference it is checked against -->
     <ProjectReference Include="../../src/FSharp.Wasm.Server/FSharp.Wasm.Server.fsproj" />
+    <ProjectReference Include="../../src/FSharp.Wasm.Server.Graph/FSharp.Wasm.Server.Graph.fsproj" />
     <ProjectReference Include="../../demos/ghost-todo-core/GhostTodoCore.fsproj" />
     <ProjectReference Include="../../demos/ghost-todo/GhostTodo.fsproj" />
     <ProjectReference Include="../../demos/ghost-todo-canvas/GhostTodoCanvas.fsproj" />
