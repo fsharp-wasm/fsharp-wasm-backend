@@ -7,11 +7,11 @@ on:
 
 env:
   # fixed revisions of what the build takes from other repositories (replace the compiler by a release binary when there is one)
-  COMPILER_REF: 8b672f306f8f6c6cb9df0d532a928e0bd22c3336
-  CORE_REF: 18d4287986a72e4edb93c59c1f75a2e7c3c734ed
+  COMPILER_REF: 47421ebb57bb35849960a6448099d7733ec533af
+  CORE_REF: 1625a9158a0ecdc693530fc88f0ea41eb1a057c9
   # the canvas client (demos/ghost-todo-canvas) builds on the widgets and the browser glue
-  GRAPHICS_REF: 3b147944f94916639962af4c8a4a7008ce0508ba
-  RUNTIME_REF: dc56bd70aba3bbf23ae8ad82d5ffc6dd8e4106e2
+  GRAPHICS_REF: a7fd67e21286052d2937e75a212f023101d2616e
+  RUNTIME_REF: 48e405a63bf97827a4a4cdc7d068175da54a0479
   # the host the module is tested against: fsharp-wasm-edge at a fixed revision (the module and the host are developed apart)
   EDGE_REF: 30e817a728f5503bfd64f07cce226a2932c25e0d
 
