@@ -5,6 +5,8 @@ All notable changes to this repository are documented here (newest first).
 ## [Unreleased]
 
 ### Added
+- **`Workspace`** (`FSharp.Wasm.Server.Graph`, 2026-12-25): the documents of a person (list, the open one, saving by itself in a `Store`, Ghost replicas), for any kind of document; `Link.overText`
+  for a channel that carries text. With `GraphGhost` and `Replica`, which keep the places that have one document open in step.
 - **The canvas client of the Ghost Todo** (`demos/ghost-todo-canvas`): a second todo for the same server, written in F# with the widgets of fsharp-wasm-graphics and compiled to WebAssembly GC (`GhostTodoCanvas.wasm`, 197 KB):
   a field and a button, a scrollable list of check boxes with Delete, and the state of the shadow (host, version, patches applied, the last patch). It keeps a shadow of the server's list, applies the GGBP
   patches of its own requests and of a poll once a second, copes with a server that is gone (it says so and keeps asking), a patch it has seen already and a gap in the patches (it fetches the state), and
