@@ -4,6 +4,11 @@ All notable changes to this repository are documented here (newest first).
 
 ## [Unreleased]
 
+### Security
+- **`FSharp.Wasm.Auth` verifies its tokens** (2026-12-25). `Auth.verify` took the unsigned `SimpleTokenProvider` whatever the configuration said, so anyone could write a token with any role. It now verifies HS256 JSON
+  Web Tokens (`JwtTokenProvider`) with `TokenConfig.SecretKey` (at least 32 bytes), issuer and audience; `configure` raises without a key, and for PASETO, which is not implemented. `withAuth` applies `DefaultPolicy` (401, 403),
+  which it ignored. Breaking for a caller that configured no key or relied on the unsigned tokens; `SimpleTokenProvider` remains for tests that name it.
+
 ### Added
 - **`Workspace`** (`FSharp.Wasm.Server.Graph`, 2026-12-25): the documents of a person (list, the open one, saving by itself in a `Store`, Ghost replicas), for any kind of document; `Link.overText`
   for a channel that carries text. With `GraphGhost` and `Replica`, which keep the places that have one document open in step.

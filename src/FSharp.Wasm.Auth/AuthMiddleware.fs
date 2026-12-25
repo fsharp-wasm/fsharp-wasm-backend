@@ -25,13 +25,21 @@ type AuthContext =
 [<RequireQualifiedAccess>]
 module Auth =
 
-    let mutable private currentConfig: AuthConfig option = None
+    let mutable private current: (AuthConfig * ITokenProvider) option = None
     let private tokenCache = TokenCache()
-    let private tokenProvider = SimpleTokenProvider() :> ITokenProvider
 
-    /// <summary>Sets the global authentication configuration.</summary>
+    let private providerOf (config: TokenConfig) : ITokenProvider =
+        match config.Strategy, config.SecretKey with
+        | Jwt, Some key -> JwtTokenProvider(System.Text.Encoding.UTF8.GetBytes key, config.Issuer, config.Audience)
+        | Jwt, None -> invalidArg "config" "A JWT is verified with TokenConfig.SecretKey (HS256); there is none"
+        | Paseto, _ -> raise (NotSupportedException "PASETO is not implemented")
+
+    /// <summary>Sets the global authentication configuration.  Raises, and keeps the configuration before, when tokens could not be verified with it.</summary>
     /// <param name="config">The auth configuration to use.</param>
-    let configure (config: AuthConfig) : unit = currentConfig <- Some config
+    let configure (config: AuthConfig) : unit =
+        let provider = providerOf config.TokenConfig
+        tokenCache.Clear()
+        current <- Some(config, provider)
 
     /// <summary>
     /// Extracts a Bearer token from the Authorization header of an HTTP request.
@@ -79,14 +87,14 @@ module Auth =
     /// <returns>Ok with the auth context, or Error with a reason.</returns>
     let verify (request: HttpRequest) : Async<Result<AuthContext, string>> =
         async {
-            match currentConfig with
+            match current with
             | None ->
                 return
                     Ok
                         { Identity = Identity.anonymous
                           Token = None
                           Request = request }
-            | Some config ->
+            | Some(config, tokenProvider) ->
                 match config.TokenExtractor request with
                 | None ->
                     return
@@ -118,13 +126,19 @@ module Auth =
                                   Request = request }
         }
 
+    let private refuse (status: int) (reason: string) : HttpResponse =
+        { StatusCode = status
+          Headers = if status = 401 then [ { Name = "WWW-Authenticate"; Value = "Bearer" } ] else []
+          Body = Some(System.Text.Encoding.UTF8.GetBytes reason)
+          ContentType = Some "text/plain" }
+
     /// <summary>
-    /// Middleware-style wrapper that extracts and validates auth before
-    /// invoking the handler. Returns 401 if the token is invalid.
+    /// Middleware-style wrapper that extracts and validates auth before invoking the handler.  401 for a token that is
+    /// invalid; with a <c>DefaultPolicy</c>, 401 without an identity and 403 for one the policy denies.
     /// </summary>
     /// <param name="handler">The handler to invoke with the auth context.</param>
     /// <param name="request">The incoming HTTP request.</param>
-    /// <returns>The HTTP response from the handler, or a 401 response on auth failure.</returns>
+    /// <returns>The HTTP response from the handler, or the refusal.</returns>
     let withAuth
         (handler: AuthContext -> Async<HttpResponse>)
         (request: HttpRequest)
@@ -133,17 +147,15 @@ module Auth =
             let! result = verify request
 
             match result with
-            | Ok ctx -> return! handler ctx
-            | Error reason ->
-                let body =
-                    reason
-                    |> System.Text.Encoding.UTF8.GetBytes
+            | Error reason -> return refuse 401 reason
+            | Ok ctx ->
+                let decision =
+                    match current |> Option.bind (fun (config, _) -> config.DefaultPolicy) with
+                    | Some policy -> CapabilityGuard.check policy ctx.Identity
+                    | None -> Authorized
 
-                return
-                    { StatusCode = 401
-                      Headers =
-                        [ { Name = "WWW-Authenticate"
-                            Value = "Bearer" } ]
-                      Body = Some body
-                      ContentType = Some "text/plain" }
+                match decision with
+                | Authorized -> return! handler ctx
+                | ChallengeRequired -> return refuse 401 "Authentication required"
+                | Denied reason -> return refuse 403 reason
         }
