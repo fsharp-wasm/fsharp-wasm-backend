@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The patches of the data layer (FSharp.Wasm.Graph of the core) over Ghost: the codec to GGBP and a protocol that keeps the places which have one document open in step.  It knows no transport: a
+       place posts bytes and hands over the bytes it hears (a BroadcastChannel between tabs, a socket to a server).  Portable, like FSharp.Wasm.Server: .NET and WebAssembly GC from the same sources. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>preview</LangVersion>
+    <RootNamespace>FSharp.Wasm.Server</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NuGetAudit>false</NuGetAudit>
+    <NoWarn>$(NoWarn);NU1900;NETSDK1188</NoWarn>
+  </PropertyGroup>
+  <Import Project="$(FSharpWasmCoreDir)/FSharp.Wasm.Core.props" Condition="'$(FABLE_COMPILER_WASMGC)' == 'True'" />
+  <ItemGroup>
+    <Compile Include="GraphGhost.fs" />
+    <Compile Include="Replica.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../FSharp.Wasm.Server/FSharp.Wasm.Server.fsproj" />
+    <ProjectReference Include="$(FSharpWasmCoreRoot)/FSharp.Wasm.Graph/FSharp.Wasm.Graph.fsproj" />
+  </ItemGroup>
+</Project>
