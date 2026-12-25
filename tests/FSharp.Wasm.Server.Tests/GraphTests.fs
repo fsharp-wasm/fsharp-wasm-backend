@@ -7,6 +7,7 @@ open FSharp.Wasm.Graph
 open FSharp.Wasm.Persist
 open FSharp.Wasm.Server
 open FSharp.Wasm.Protocol
+open FSharp.Wasm.Store
 
 let private every : Op list =
     [ Create(2049, "line"); Delete 2049; Revive 2049
@@ -131,3 +132,77 @@ let ``garbage on the channel is ignored`` () =
     for message in [ [||]; [| 9uy |]; [| 1uy |]; [| 2uy; 1uy |]; [| 3uy; 0uy; 0uy; 0uy; 0uy; 0x47uy; 0xFFuy |] ] do
         Assert.Equal(Quiet, a.Replica.Receive message)
     deliver ()
+
+// ---- the documents of a person: kept, listed, and shared between the places that have one open ----
+
+/// A document that is one value of a graph: enough to see what the workspace keeps and shares.
+type private Note(actor: int, text: string) =
+    let doc = Doc(actor)
+    let timeline = Timeline(doc)
+    // every place grows the document by the same patch, so that all name its node alike
+    let node = 1025
+    do
+        timeline.Receive
+            ({ Actor = 1; Label = "start"; Ops = [ Create(node, "note"); Set(node, "text", Atom.Text text, 1L) ] } : FSharp.Wasm.Graph.Patch)
+        |> ignore
+
+    member _.Text = match doc.Get(node, "text") with Atom.Text t -> t | _ -> ""
+    member _.Write(value: string) = timeline.Do("write", fun tx -> tx.Set(node, "text", Atom.Text value)) |> ignore
+    member _.Steps = Journal.count timeline.Journal
+    member _.Replicated =
+        { Steps = fun () -> Journal.count timeline.Journal
+          Since = fun n -> [ for e in Journal.since n timeline.Journal do if not e.Remote then yield e.Patch ]
+          Receive = fun p -> timeline.Receive p |> ignore }
+
+let private kind : DocumentKind<Note> =
+    { Room = "notes"
+      Open = fun actor text -> Ok(Note(actor, text))
+      Blank = fun actor -> Note(actor, "")
+      Encode = fun n -> n.Text
+      Version = fun n -> n.Steps
+      Replicated = fun n -> n.Replicated
+      Describe = fun n -> "", n.Text, n.Text.Length
+      Welcome = "Welcome", fun _ -> "hello" }
+
+[<Fact>]
+let ``documents are kept, listed, numbered and shared`` () =
+    let store = Store.memory ()
+    let queue = Queue<(int * string * byte[])>()
+    let ears = Dictionary<int * string, byte[] -> unit>()
+    let mutable clock = 0L
+    let failures = List<string>()
+    let place (who: int) =
+        let join (room: string) (hear: byte[] -> unit) =
+            ears.[(who, room)] <- hear
+            { Post = fun data -> queue.Enqueue((who, room, data))
+              Close = fun () -> ears.Remove((who, room)) |> ignore }
+        Workspace<Note>(kind, store, (fun () -> clock <- clock + 997L; clock), join, ignore, ignore, failures.Add)
+    let deliver () =
+        while queue.Count > 0 do
+            let from, room, data = queue.Dequeue()
+            for KeyValue((who, r), hear) in Seq.toList ears do
+                if who <> from && r = room then hear data
+    let settle (places: Workspace<Note> list) (at: float) =
+        for p in places do p.Tick at
+        deliver ()
+    let left = place 1
+    left.Start()
+    Assert.Equal("hello", left.Document.Text)
+    Assert.Equal<string list>([ "Welcome" ], [ for d in left.Documents -> d.Name ])
+    left.Create("Welcome", fun name -> name + "!")
+    Assert.Equal("Welcome 2!", left.Document.Text)
+    settle [ left ] 0.0
+    settle [ left ] 1000.0
+    let right = place 2
+    right.Start()
+    deliver ()
+    Assert.Equal("Welcome 2!", right.Document.Text)
+    left.Document.Write "changed here"
+    settle [ left; right ] 2000.0
+    Assert.Equal("changed here", right.Document.Text)
+    settle [ left; right ] 8000.0
+    Assert.Equal(2, left.Documents.Length)
+    left.Remove left.Current
+    Assert.Equal("hello", left.Document.Text)
+    Assert.Empty failures
+
