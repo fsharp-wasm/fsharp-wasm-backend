@@ -4,7 +4,7 @@ open System
 
 /// <summary>
 /// Marks a function as requiring a specific capability or role.
-/// Authorization is enforced as a compile-time property in capability-based security.
+/// A declaration only: nothing enforces it.  What is enforced is <c>CapabilityGuard</c> and the <c>DefaultPolicy</c> of <c>Auth.withAuth</c>.
 /// </summary>
 [<AttributeUsage(AttributeTargets.Method ||| AttributeTargets.Class, AllowMultiple = false, Inherited = true)>]
 type RequiresAttribute(capability: string) =

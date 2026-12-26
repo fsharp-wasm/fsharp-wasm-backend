@@ -4,7 +4,14 @@ All notable changes to this repository are documented here (newest first).
 
 ## [Unreleased]
 
+### Security
+- **`FSharp.Wasm.Auth` verifies its tokens** (2026-12-25). `Auth.verify` took the unsigned `SimpleTokenProvider` whatever the configuration said, so anyone could write a token with any role. It now verifies HS256 JSON
+  Web Tokens (`JwtTokenProvider`) with `TokenConfig.SecretKey` (at least 32 bytes), issuer and audience; `configure` raises without a key, and for PASETO, which is not implemented. `withAuth` applies `DefaultPolicy` (401, 403),
+  which it ignored. Breaking for a caller that configured no key or relied on the unsigned tokens; `SimpleTokenProvider` remains for tests that name it.
+
 ### Added
+- **`Workspace`** (`FSharp.Wasm.Server.Graph`, 2026-12-25): the documents of a person (list, the open one, saving by itself in a `Store`, Ghost replicas), for any kind of document; `Link.overText`
+  for a channel that carries text. With `GraphGhost` and `Replica`, which keep the places that have one document open in step.
 - **The canvas client of the Ghost Todo** (`demos/ghost-todo-canvas`): a second todo for the same server, written in F# with the widgets of fsharp-wasm-graphics and compiled to WebAssembly GC (`GhostTodoCanvas.wasm`, 197 KB):
   a field and a button, a scrollable list of check boxes with Delete, and the state of the shadow (host, version, patches applied, the last patch). It keeps a shadow of the server's list, applies the GGBP
   patches of its own requests and of a poll once a second, copes with a server that is gone (it says so and keeps asking), a patch it has seen already and a gap in the patches (it fetches the state), and
