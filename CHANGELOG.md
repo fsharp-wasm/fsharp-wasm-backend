@@ -4,6 +4,9 @@ All notable changes to this repository are documented here (newest first).
 
 ## [Unreleased]
 
+- 2026-12-26: **typed APIs**: `FSharp.Wasm.Server.Api` serves an API of `FSharp.Wasm.Api`; `demos/api-todo` shares one contract between the module on a host, its page and a .NET program
+  (`build/build.sh --module api`, `--module api-web`; `tests/e2e/api.mjs`, run against the latest state of the layers: ApiTodo.wasm 199 364 bytes, ApiTodoWeb.wasm 312 546 bytes, uncompressed). Not in CI yet:
+  `FSharp.Wasm.Api` is not in a released `FwVersion`.
 - 2026-12-26: **packages**: `FSharp.Wasm.Server`, `.Server.Host` and `.Server.Graph` are packable (`build/pack.sh`, with their sources under `fable/`), so that an application takes the server layer as it
   takes the other layers. Not released yet: there is no release workflow here.
 - 2026-12-26: **no submodules**: fsharp-wasm-core, -graphics and -runtime are packages at one version (`FwVersion` in `Directory.Build.targets`), the glue is `@fsharp-wasm/runtime` (`package.json`), the compiler is the .NET tool of `.config/dotnet-tools.json` (0.2.2-preview; `FW_WASM` names another), and the four submodules nothing read (Fable, fsharp, fsharp-wasm, fsharp-wasmecto) are gone.  CI builds pinned (main) and latest (develop: `tools/fw/latest.sh` of fsharp-wasm-core).  Measured against the released 0.2.1-preview packages from an empty package cache: 82 + 101 tests pass, `GhostTodo.wasm` 91 542 bytes (exports ABI) and `GhostTodoCanvas.wasm` 283 377 bytes validate, the canvas client in Chromium 14 checks.
