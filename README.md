@@ -88,6 +88,18 @@ where a platform hands it over precompiled (Cloudflare Workers, Vercel Edge); `b
 Apache License 2.0 (`LICENSE`, `NOTICE`). The .NET libraries and their tests were written as a specification (the branch
 `copilot/fsharp-wasmgc-backend-library-spec` of the former repository); the portable layer, the demo, the adapters and the matrix are new.
 
+## Release
+
+`FSharp.Wasm.Server`, `.Server.Host` and `.Server.Graph` are NuGet packages that carry their sources (under `fable/`), at the platform's version:
+
+```bash
+bash build/pack.sh <version>          # dist/nupkg/; publishes nothing
+bash build/smoke-pack.sh <version>    # a new program takes all of them, restored from there and nuget.org, and compiles to WebAssembly GC
+```
+
+[release.yml](.github/workflows/release.yml) publishes them: "Run workflow" on `main` with the version (after the release of fsharp-wasm-core they are built on), or without one for a dry run.
+It needs the organisation secret `NUGET_API_KEY` to be given to this repository.
+
 ## Contributing
 
 Welcome. [CONTRIBUTING](https://github.com/fsharp-wasm/.github/blob/develop/CONTRIBUTING.md) is the organisation's guide and [AGENTS.md](AGENTS.md) says how the platform is worked on (the compiler comes first: a fault found here
