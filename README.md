@@ -64,18 +64,17 @@ WebAssembly build does not, so a module is built on `FSharp.Wasm.Server`.
 ## Build and run
 
 ```bash
-export FSHARP_WASM_CORE_DIR=/path/to/fsharp-wasm-core            # a checkout at 52afb74 or later: the F# base library and FSharp.Wasm.Data (JSON, numbers)
-dotnet test FSharp.Wasm.slnx -c Release                           # the .NET libraries and the portable layer
+dotnet test FSharp.Wasm.slnx -c Release                           # the .NET libraries and the portable layer (the platform's libraries are packages at the version Directory.Build.targets names)
 
-# the module: a compiler, and wasm-tools on the PATH
-export FSHARP_WASM_BIN=/path/to/fsharp-wasm                       # the binary of a release, or
-export FSHARP_WASM_DIR=/path/to/fsharp-wasm                       # a checkout at 7a79ad6 or later (needs FSHARP_COMPILER, the patched fsc.dll)
+# the module: the compiler is the .NET tool of .config/dotnet-tools.json (dotnet tool restore); wasm-tools on the PATH
 bash build/build.sh                                               # dist/GhostTodo.wasm
 
-# the canvas client: also the widgets and the browser glue (FSHARP_GRAPHICS_DIR, FSHARP_RUNTIME_DIR; the submodules lib/graphics and lib/runtime by default)
+# the canvas client: also the widgets and the browser glue (the npm package @fsharp-wasm/runtime: npm install once)
 bash build/build.sh --module canvas                               # dist/GhostTodoCanvas.wasm and dist/canvas/ (index.html, the module, runtime/*.js)
-EDGE_DIR=/path/to/fsharp-wasm-edge FSHARP_RUNTIME_DIR=/path/to/fsharp-wasm-runtime node tests/e2e/canvas.mjs
+EDGE_DIR=/path/to/fsharp-wasm-edge node tests/e2e/canvas.mjs
 ```
+To change this repository and a layer below it in one go, build against the latest state of the layers instead:
+`eval "$(bash ../fsharp-wasm-core/tools/fw/latest.sh --export)"` (AGENTS.md of the compiler repository, section 16); CI runs both ways on `develop`.
 `dist/canvas/` is a directory any static host can serve at `/canvas/`, next to the API (it talks to `../api/…`; `?room=` picks a room as on the page of the host, `?api=https://host/` another server).
 
 To run the module, in a checkout of fsharp-wasm-edge: `GHOST_WASM=/path/to/dist/GhostTodo.wasm node build/package.mjs`, then
@@ -85,12 +84,6 @@ To run the module, in a checkout of fsharp-wasm-edge: `GHOST_WASM=/path/to/dist/
 A module is **synchronous** and one request at a time: what that means for state is in the
 [fsharp-wasm-edge README](https://github.com/fsharp-wasm/fsharp-wasm-edge#what-a-module-cannot-do). The string ABI is "exports" so that the module also runs
 where a platform hands it over precompiled (Cloudflare Workers, Vercel Edge); `build.sh` checks that no `wasm:js-string` import is left.
-
-## Later
-
-The five submodules `lib/*` (Fable, fsharp, fsharp-wasm, fsharp-wasm-core, fsharp-wasmecto) are to go, and the compiler to be taken as a release
-binary. Nothing reads them today: the build takes the F# base library from `FSHARP_WASM_CORE_DIR` and the compiler from `FSHARP_WASM_BIN` or
-`FSHARP_WASM_DIR`, and the CI checks both out at fixed revisions.
 
 Apache License 2.0 (`LICENSE`, `NOTICE`). The .NET libraries and their tests were written as a specification (the branch
 `copilot/fsharp-wasmgc-backend-library-spec` of the former repository); the portable layer, the demo, the adapters and the matrix are new.

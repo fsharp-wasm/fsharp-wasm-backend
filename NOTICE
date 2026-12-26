@@ -8,6 +8,4 @@ as a specification of the backend (the branch copilot/fsharp-wasmgc-backend-libr
 (src/FSharp.Wasm.Server), the demo, the JavaScript core and adapters, the matrix and their tests are new.
 
 Components that are not part of this work and keep their own licence:
-  lib/Fable, lib/fsharp                      git submodules, MIT
-  lib/fsharp-wasm, lib/fsharp-wasm-core, lib/fsharp-wasmecto   git submodules, Apache-2.0
 The platform runtimes the tests use (workerd, Miniflare, @edge-runtime/vm, esbuild, Deno, Bun, Node) are test-time tools and are not distributed here.

@@ -2,7 +2,7 @@
 // (the first todo, DOM).  Both are clients of one server, so what one does the other shows.
 //   bash build/build.sh && bash build/build.sh --module canvas && node tests/e2e/canvas.mjs
 //   EDGE_DIR            a checkout of fsharp-wasm-edge (default ../fsharp-wasm-edge)
-//   FSHARP_RUNTIME_DIR  a checkout of fsharp-wasm-runtime (default lib/runtime): its e2e helpers start Chromium
+//   the helpers that start Chromium are the package @fsharp-wasm/runtime (`npm install` once)
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -10,11 +10,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const edge = process.env.EDGE_DIR ?? join(root, '../fsharp-wasm-edge');
-const runtime = process.env.FSHARP_RUNTIME_DIR ?? join(root, 'lib/runtime');
 const { createServer } = await import(pathToFileURL(join(edge, 'host/runtime/server.js')).href);
 const { memoryStore } = await import(pathToFileURL(join(edge, 'host/runtime/stores.js')).href);
 const { assets } = await import(pathToFileURL(join(edge, 'host/runtime/assets.js')).href);
-const { launch, checker } = await import(pathToFileURL(join(runtime, 'tests/e2e/lib.mjs')).href);
+const { launch, checker } = await import('@fsharp-wasm/runtime/testing');
 
 // the host: the module answers the API and the page of the host; /canvas/ is the packed page of the canvas client
 const app = createServer({ module: await readFile(join(root, 'dist/GhostTodo.wasm')), hostName: 'e2e', store: memoryStore(), assets });

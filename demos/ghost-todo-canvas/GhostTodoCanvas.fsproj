@@ -18,8 +18,8 @@
   <ItemGroup>
     <ProjectReference Include="../ghost-todo-core/GhostTodoCore.fsproj" />
     <ProjectReference Include="../../src/FSharp.Wasm.Server/FSharp.Wasm.Server.fsproj" />
-    <ProjectReference Include="$(FSharpGraphicsRoot)/src/FSharp.Graphics.Canvas/FSharp.Graphics.Canvas.fsproj" />
-    <ProjectReference Include="$(FSharpGraphicsRoot)/src/FSharp.Graphics.Widgets/FSharp.Graphics.Widgets.fsproj" />
-    <ProjectReference Include="$(FSharpRuntimeRoot)/src/FSharpWasmRuntime.fsproj" />
+    <PackageReference Include="FSharp.Graphics.Canvas" />
+    <PackageReference Include="FSharp.Graphics.Widgets" />
+    <PackageReference Include="FSharpWasmRuntime" />
   </ItemGroup>
 </Project>
