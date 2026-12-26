@@ -11,6 +11,9 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NuGetAudit>false</NuGetAudit>
     <NoWarn>$(NoWarn);NU1900;NETSDK1188</NoWarn>
+    <IsPackable>true</IsPackable>
+    <Description>The portable layer of backend modules: HTTP types and the GGBP wire format. Runs under .NET and as WebAssembly GC from the same sources.</Description>
+    <PackageTags>ghost;ggbp;server;fsharp;webassembly;wasmgc</PackageTags>
   </PropertyGroup>
   <!-- the base library of the platform for the WebAssembly build: the props file of the package puts the collections (Dictionary, HashSet, ...) into the program; no dll, under .NET the BCL's types are the ones -->
   <ItemGroup>

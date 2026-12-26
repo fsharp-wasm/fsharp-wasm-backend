@@ -9,8 +9,10 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NuGetAudit>false</NuGetAudit>
     <NoWarn>$(NoWarn);NU1900;NETSDK1188</NoWarn>
+    <IsPackable>true</IsPackable>
+    <Description>The patches of the data layer (FSharp.Wasm.Graph) over Ghost, replicas of a document and the documents of a person. Runs under .NET and as WebAssembly GC.</Description>
+    <PackageTags>ghost;ggbp;server;fsharp;webassembly;wasmgc</PackageTags>
   </PropertyGroup>
-  <Import Project="$(FSharpWasmCoreDir)/FSharp.Wasm.Core.props" Condition="'$(FABLE_COMPILER_WASMGC)' == 'True'" />
   <ItemGroup>
     <Compile Include="GraphGhost.fs" />
     <Compile Include="Replica.fs" />

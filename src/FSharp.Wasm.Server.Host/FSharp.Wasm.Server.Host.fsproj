@@ -9,6 +9,9 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NuGetAudit>false</NuGetAudit>
     <NoWarn>$(NoWarn);NU1900;NETSDK1188</NoWarn>
+    <IsPackable>true</IsPackable>
+    <Description>What a module that runs on a host of fsharp-wasm-edge needs of it: the imports, the key-value store and the request loop. WebAssembly GC.</Description>
+    <PackageTags>ghost;ggbp;server;fsharp;webassembly;wasmgc</PackageTags>
   </PropertyGroup>
   <!-- the base library of the platform for the WebAssembly build: the props file of the package puts the collections (Dictionary, HashSet, ...) into the program; no dll, under .NET the BCL's types are the ones -->
   <ItemGroup>
