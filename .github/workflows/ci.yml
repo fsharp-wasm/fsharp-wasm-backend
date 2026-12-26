@@ -6,12 +6,6 @@ on:
   workflow_dispatch:
 
 env:
-  # fixed revisions of what the build takes from other repositories (replace the compiler by a release binary when there is one)
-  COMPILER_REF: d8eb8da9e49176bf33a68d9d1ccc2731ac5df332
-  CORE_REF: 433c9293e1e66f72e56ebcba7ef33270cec7b43f
-  # the canvas client (demos/ghost-todo-canvas) builds on the widgets and the browser glue
-  GRAPHICS_REF: a7fd67e21286052d2937e75a212f023101d2616e
-  RUNTIME_REF: 48e405a63bf97827a4a4cdc7d068175da54a0479
   # the host the module is tested against: fsharp-wasm-edge at a fixed revision (the module and the host are developed apart)
   EDGE_REF: 30e817a728f5503bfd64f07cce226a2932c25e0d
 
@@ -19,74 +13,50 @@ jobs:
   # The .NET libraries (the reference) and the portable layer with its tests.
   dotnet:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # main and a pull request into main: the versions the repository names; everything else also against the latest layers (tools/fw/latest.sh)
+        fw: ${{ fromJSON(github.ref_name != 'main' && github.base_ref != 'main' && '["pinned","latest"]' || '["pinned"]') }}
     steps:
       - uses: actions/checkout@v6
-      - name: fsharp-wasm-core
-        uses: actions/checkout@v6
-        with:
-          repository: fsharp-wasm/fsharp-wasm-core
-          ref: ${{ env.CORE_REF }}
-          path: core
-      - name: fsharp-wasm-graphics
-        uses: actions/checkout@v6
-        with:
-          repository: fsharp-wasm/fsharp-wasm-graphics
-          ref: ${{ env.GRAPHICS_REF }}
-          path: graphics
-      - name: fsharp-wasm-runtime
-        uses: actions/checkout@v6
-        with:
-          repository: fsharp-wasm/fsharp-wasm-runtime
-          ref: ${{ env.RUNTIME_REF }}
-          path: runtime
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
+      - name: The latest layers
+        if: matrix.fw == 'latest'
+        run: |
+          git clone -q --depth 1 --branch develop https://github.com/fsharp-wasm/fsharp-wasm-core "$RUNNER_TEMP/fw/fsharp-wasm-core"
+          bash "$RUNNER_TEMP/fw/fsharp-wasm-core/tools/fw/latest.sh" --fetch >> "$GITHUB_ENV"
       - name: Build and test
-        env:
-          FSHARP_WASM_CORE_DIR: ${{ github.workspace }}/core
-          FSHARP_GRAPHICS_DIR: ${{ github.workspace }}/graphics
-          FSHARP_RUNTIME_DIR: ${{ github.workspace }}/runtime
         run: dotnet test FSharp.Wasm.slnx -c Release
 
   # The module compiled by fsharp-wasm, and run on every platform that can run here by the host of fsharp-wasm-edge (the contract between them).
   module:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # main and a pull request into main: the versions the repository names; everything else also against the latest layers (tools/fw/latest.sh)
+        fw: ${{ fromJSON(github.ref_name != 'main' && github.base_ref != 'main' && '["pinned","latest"]' || '["pinned"]') }}
     steps:
       - uses: actions/checkout@v6
-      - name: fsharp-wasm-core
-        uses: actions/checkout@v6
-        with:
-          repository: fsharp-wasm/fsharp-wasm-core
-          ref: ${{ env.CORE_REF }}
-          path: core
-      - name: fsharp-wasm-graphics
-        uses: actions/checkout@v6
-        with:
-          repository: fsharp-wasm/fsharp-wasm-graphics
-          ref: ${{ env.GRAPHICS_REF }}
-          path: graphics
-      - name: fsharp-wasm-runtime
-        uses: actions/checkout@v6
-        with:
-          repository: fsharp-wasm/fsharp-wasm-runtime
-          ref: ${{ env.RUNTIME_REF }}
-          path: runtime
       - name: Host checkout (fsharp-wasm-edge)
         uses: actions/checkout@v6
         with:
           repository: fsharp-wasm/fsharp-wasm-edge
           ref: ${{ env.EDGE_REF }}
           path: edge
-      - name: Compiler checkout
+      # the runner of the suites compiled to WebAssembly (tests/Wasm of the compiler's release tag); the compiler itself is the tool of .config/dotnet-tools.json
+      - name: Runner of the WebAssembly suites
         uses: actions/checkout@v6
         with:
           repository: fsharp-wasm/fsharp-wasm
-          ref: ${{ env.COMPILER_REF }}
+          ref: v0.2.2-preview
           path: compiler
-      - name: Compiler submodules
-        run: git -C compiler submodule update --init --depth 1 vendor/Fable vendor/fsharp core
-
+          sparse-checkout: |
+            tests/Wasm
+            tests/HostInterop
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -95,28 +65,16 @@ jobs:
           deno-version: v2.x
       - uses: oven-sh/setup-bun@v2
 
-      # vendor/fsharp pins the 10.0.3xx SDK band (no roll-forward): 10.0.303 builds the patched F# compiler, cached per revision
-      - name: Patched F# compiler (cache)
-        id: fsc
-        uses: actions/cache@v5
-        with:
-          path: compiler/vendor/fsharp/artifacts/bin/fsc/Release/net10.0
-          key: fsc-${{ runner.os }}-${{ env.COMPILER_REF }}
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: |
-            10.0.303
-            10.0.x
-      - name: Patched F# compiler (build)
-        if: steps.fsc.outputs.cache-hit != 'true'
-        working-directory: compiler/vendor/fsharp
-        run: |
-          mkdir -p artifacts
-          ./build/build.sh -c Release
-          test -f artifacts/bin/fsc/Release/net10.0/fsc.dll
-
+          dotnet-version: '10.0.x'
       # a fixed version (the one the host's checks were made with); no call to the GitHub API, whose unauthenticated limit
       # failed this step when three runs started at once
+      - name: The latest layers
+        if: matrix.fw == 'latest'
+        run: |
+          git clone -q --depth 1 --branch develop https://github.com/fsharp-wasm/fsharp-wasm-core "$RUNNER_TEMP/fw/fsharp-wasm-core"
+          bash "$RUNNER_TEMP/fw/fsharp-wasm-core/tools/fw/latest.sh" --fetch >> "$GITHUB_ENV"
       - name: Install wasm-tools
         env:
           WASM_TOOLS: 1.263.0
@@ -126,22 +84,17 @@ jobs:
           wasm-tools --version
 
       - name: Build GhostTodo.wasm (string ABI exports)
-        env:
-          FSHARP_WASM_CORE_DIR: ${{ github.workspace }}/core
-          FSHARP_WASM_DIR: ${{ github.workspace }}/compiler
-          FSHARP_COMPILER: ${{ github.workspace }}/compiler/vendor/fsharp/artifacts/bin/fsc/Release/net10.0/fsc.dll
         run: bash build/build.sh
 
       # the client with widgets on a canvas: the same compiler, the widgets and the browser glue at fixed revisions
       - name: Build GhostTodoCanvas.wasm and its page
-        env:
-          FSHARP_WASM_CORE_DIR: ${{ github.workspace }}/core
-          FSHARP_GRAPHICS_DIR: ${{ github.workspace }}/graphics
-          FSHARP_RUNTIME_DIR: ${{ github.workspace }}/runtime
-          FSHARP_WASM_DIR: ${{ github.workspace }}/compiler
-          FSHARP_COMPILER: ${{ github.workspace }}/compiler/vendor/fsharp/artifacts/bin/fsc/Release/net10.0/fsc.dll
-        run: bash build/build.sh --module canvas
+        run: |
+          npm install --ignore-scripts
+          bash build/build.sh --module canvas
 
+      - name: The glue of the latest runtime
+        if: matrix.fw == 'latest'
+        run: bash "$RUNNER_TEMP/fw/fsharp-wasm-core/tools/fw/latest.sh" link
       - name: The module on every platform
         working-directory: edge
         env:
@@ -151,20 +104,20 @@ jobs:
           node build/package.mjs
           node tests/platforms/run.mjs
 
-      # one locked Playwright (the runtime's) for the browser and the tests; the host's core and the module serve the API, the page of the canvas client is served beside it
+      # one locked Playwright (the one of package.json) for the browser and the tests; the host's core and the module serve the API, the page of the canvas client is served beside it
+      - name: The glue of the latest runtime
+        if: matrix.fw == 'latest'
+        run: bash "$RUNNER_TEMP/fw/fsharp-wasm-core/tools/fw/latest.sh" link
       - name: Chromium for the canvas client
-        working-directory: runtime
-        run: |
-          npm ci --ignore-scripts
-          npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium
 
       - name: The canvas client in Chromium, next to the page of the host
         env:
           EDGE_DIR: ${{ github.workspace }}/edge
-          FSHARP_RUNTIME_DIR: ${{ github.workspace }}/runtime
         run: node tests/e2e/canvas.mjs
 
       - uses: actions/upload-artifact@v7
+        if: matrix.fw == 'pinned'
         with:
           name: module
           path: |

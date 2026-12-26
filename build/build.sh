@@ -7,16 +7,12 @@
 #                     Exports ABI (WASMGC_STRING_ABI=exports): the module imports no `wasm:js-string`, so it also runs where a module is precompiled
 #                     without the JS String Builtins (Cloudflare Workers, Vercel Edge).
 #   canvas            demos/ghost-todo-canvas -> GhostTodoCanvas.wasm   the client with widgets on a canvas, run by a browser (runtime/boot.js, which compiles it with
-#                     the JS String Builtins).  Needs fsharp-wasm-graphics and fsharp-wasm-runtime (FSHARP_GRAPHICS_DIR, FSHARP_RUNTIME_DIR; see env.sh).
-# The compiler is not part of this repository; first hit wins:
-#   FSHARP_WASM_BIN   the self-contained `fsharp-wasm` executable of a release (it carries FSharp.Wasm.Core beside it)
-#   FSHARP_WASM_DIR   a checkout of fsharp-wasm (revision 73131d3 or later: the Exports ABI): its CLI runs through `dotnet run` and
-#                     needs FSHARP_COMPILER = the patched fsc.dll built from the checkout's vendor/fsharp
+#                     the JS String Builtins).  Its glue is the npm package @fsharp-wasm/runtime (`npm install` once).
+# The compiler is the .NET tool of .config/dotnet-tools.json (FSharp.Wasm.Cli, command `fsharp-wasm`), restored here; FW_WASM names another (tools/fw/latest.sh sets it for a checkout of the compiler).
 # `wasm-tools` must be on the PATH.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-source "$ROOT/build/env.sh"
 OUT="$ROOT/dist"
 MODULE=server
 while [[ $# -gt 0 ]]; do
@@ -35,14 +31,11 @@ command -v wasm-tools >/dev/null || { echo "wasm-tools not found (cargo install 
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-if [[ -n "${FSHARP_WASM_BIN:-}" ]]; then
-  "$FSHARP_WASM_BIN" "$PROJECT" --outDir "$WORK" --noCache
-elif [[ -n "${FSHARP_WASM_DIR:-}" ]]; then
-  dotnet run -c Release --project "$FSHARP_WASM_DIR/tools/FSharp.Wasm.Cli" -- "$PROJECT" --outDir "$WORK" --noCache
-else
-  echo "no compiler: set FSHARP_WASM_BIN (a release binary) or FSHARP_WASM_DIR (a fsharp-wasm checkout)" >&2
-  exit 1
-fi
+cd "$ROOT"
+dotnet tool restore > /dev/null
+# the compiler wants the reference assemblies of the project references on disk
+dotnet build "$PROJECT" -c Release --nologo -v q > /dev/null
+${FW_WASM:-dotnet fsharp-wasm} "$PROJECT" --outDir "$WORK" --noCache
 wasm-tools validate "$WORK/$NAME.wasm" --features all
 if [[ $MODULE == server ]]; then
   if wasm-tools print "$WORK/$NAME.wasm" | grep -q 'import "wasm:js-string"'; then
@@ -62,6 +55,7 @@ if [[ $MODULE == canvas ]]; then
   rm -rf "$PAGE" && mkdir -p "$PAGE/runtime"
   cp "$PROJECT/web/index.html" "$PAGE/index.html"
   cp "$OUT/$NAME.wasm" "$PAGE/$NAME.wasm"
-  cp "$FSHARP_RUNTIME_DIR"/runtime/*.js "$PAGE/runtime/"
+  [[ -d "$ROOT/node_modules/@fsharp-wasm/runtime/runtime" ]] || { echo "the glue is missing: run `npm install` once" >&2; exit 1; }
+  cp "$ROOT"/node_modules/@fsharp-wasm/runtime/runtime/*.js "$PAGE/runtime/"
   echo "page:  $PAGE ($(ls "$PAGE/runtime" | wc -l) runtime modules)"
 fi

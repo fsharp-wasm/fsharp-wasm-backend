@@ -1,0 +1,15 @@
+{
+  "name": "fsharp-wasm-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The server layer and Ghost: FSharp.Wasm.Server (portable, compiled by fsharp-wasm), the GGBP patch format, and the .NET reference libraries",
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test:e2e": "node tests/e2e/canvas.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.59.1",
+    "@fsharp-wasm/runtime": "0.2.1-preview"
+  }
+}

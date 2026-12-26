@@ -18,7 +18,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../FSharp.Wasm.Server/FSharp.Wasm.Server.fsproj" />
-    <ProjectReference Include="$(FSharpWasmCoreRoot)/FSharp.Wasm.Graph/FSharp.Wasm.Graph.fsproj" />
-    <ProjectReference Include="$(FSharpWasmCoreRoot)/FSharp.Wasm.Store/FSharp.Wasm.Store.fsproj" />
+    <PackageReference Include="FSharp.Wasm.Graph" />
+    <PackageReference Include="FSharp.Wasm.Store" />
   </ItemGroup>
 </Project>
