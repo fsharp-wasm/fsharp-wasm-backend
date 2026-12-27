@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Todos over a typed API — F# as WebAssembly GC</title>
+  <style>
+    body { max-width: 32rem; margin: 2rem auto; padding: 0 1rem; font: 16px/1.5 system-ui, sans-serif; }
+    input, button { font: inherit; min-height: 44px; }
+    li span { cursor: pointer; margin-right: 1rem; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module">
+    import { boot } from "./runtime/boot.js";
+    boot({ wasm: new URL("ApiTodoWeb.wasm", import.meta.url), entry: "start" });
+  </script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The APIs of FSharp.Wasm.Api on the server layer: a request is dispatched to the handlers of the contract.  A project of its own, so that a server without typed
+       endpoints does not carry them.  Not in FSharp.Wasm.slnx yet: FSharp.Wasm.Api is not in a released FwVersion (0.2.3-preview). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>preview</LangVersion>
+    <RootNamespace>FSharp.Wasm.Server</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NuGetAudit>false</NuGetAudit>
+    <NoWarn>$(NoWarn);NU1900;NETSDK1188</NoWarn>
+    <IsPackable>true</IsPackable>
+    <Description>Typed APIs (FSharp.Wasm.Api) on the portable server layer: dispatch of a request to the handlers of a contract, its OpenAPI document and its tools.</Description>
+    <PackageTags>api;rest;openapi;mcp;server;fsharp;webassembly;wasmgc</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="FSharp.Wasm.Core" PrivateAssets="none" ExcludeAssets="compile;runtime" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FSharp.Wasm.Api" />
+    <Compile Include="ApiHost.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../FSharp.Wasm.Server/FSharp.Wasm.Server.fsproj" />
+  </ItemGroup>
+</Project>

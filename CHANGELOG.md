@@ -4,6 +4,9 @@ All notable changes to this repository are documented here (newest first).
 
 ## [Unreleased]
 
+- 2026-12-26: **typed APIs**: `FSharp.Wasm.Server.Api` serves an API of `FSharp.Wasm.Api`; `demos/api-todo` shares one contract between the module on a host, its page and a .NET program
+  (`build/build.sh --module api`, `--module api-web`; `tests/e2e/api.mjs`, run against the latest state of the layers: ApiTodo.wasm 198 709 bytes, ApiTodoWeb.wasm 311 837 bytes, uncompressed). Not in CI yet:
+  `FSharp.Wasm.Api` is not in a released `FwVersion`.
 - 2026-12-26: **packages**: `FSharp.Wasm.Server`, `.Server.Host` and `.Server.Graph` are packable (`build/pack.sh`, with their sources under `fable/`), so that an application takes the server layer as it
   takes the other layers. `.github/workflows/release.yml` publishes them (tag or "Run workflow" on `main`; without a version a dry run), after `build/smoke-pack.sh` has taken them as an application would and compiled
   them to WebAssembly GC. Not released yet.
