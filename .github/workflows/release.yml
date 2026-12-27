@@ -74,18 +74,28 @@ jobs:
           curl -sSfL --retry 4 "https://github.com/bytecodealliance/wasm-tools/releases/download/v${WASM_TOOLS}/wasm-tools-${WASM_TOOLS}-x86_64-linux.tar.gz" | tar xz -C "$RUNNER_TEMP"
           sudo install -m755 "$RUNNER_TEMP/wasm-tools-${WASM_TOOLS}-x86_64-linux/wasm-tools" /usr/local/bin/wasm-tools
 
+      # A dry run has no release of the base library to restore: it is packed here at this version, from its main (tools/fw/feed.sh of fsharp-wasm-core), so that a dry run says
+      # whether the next release will pack, before that release exists.
+      - name: The base library, packed (a dry run only)
+        if: steps.version.outputs.release != 'true'
+        run: |
+          fw="$RUNNER_TEMP/fw"
+          git clone -q --depth 1 --branch main https://github.com/fsharp-wasm/fsharp-wasm-core "$fw/fsharp-wasm-core"
+          FW_SELF="$PWD" bash "$fw/fsharp-wasm-core/tools/fw/feed.sh" "${{ steps.version.outputs.version }}"
+          echo "RestoreAdditionalProjectSources=$HOME/.fsharp-wasm/feed" >> "$GITHUB_ENV"
+
       - name: Tests under .NET
         run: dotnet test FSharp.Wasm.slnx -c Release
 
       - name: Pack
         env:
-          FwVersion: ${{ steps.version.outputs.fw }}   # empty: a release is built on the version it is made at, a dry run on what Directory.Build.targets names
-        run: bash build/pack.sh "${{ steps.version.outputs.version }}" ${{ steps.version.outputs.release != 'true' && '--pinned' || '' }}
+          FwVersion: ${{ steps.version.outputs.fw }}   # empty: the packages are built on the version they are made at (a release of the whole platform, or the dry run's feed)
+        run: bash build/pack.sh "${{ steps.version.outputs.version }}"
 
       - name: Smoke test (the packages as an application takes them)
         env:
           SMOKE_RESTORE_TRIES: ${{ steps.version.outputs.release == 'true' && 45 || 1 }}
-        run: bash build/smoke-pack.sh "${{ steps.version.outputs.version }}"
+        run: bash build/smoke-pack.sh "${{ steps.version.outputs.version }}" ${RestoreAdditionalProjectSources:+"$RestoreAdditionalProjectSources"}
 
       - uses: actions/upload-artifact@v7
         with:
