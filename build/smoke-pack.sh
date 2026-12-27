@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # smoke-pack.sh — the packages as an application takes them: a new program that references every package of dist/nupkg, restores them from there and nuget.org, and is compiled to WebAssembly GC.
 #
-#   bash build/smoke-pack.sh <version>      # after `bash build/pack.sh <version>`; `wasm-tools` on the PATH
+#   bash build/smoke-pack.sh <version> [feed]   # after `bash build/pack.sh <version>`; `wasm-tools` on the PATH; feed: a folder with the packages of the layers below, for a version that nuget.org has not
 #
 # It checks what the tests of this repository cannot, because they reference the projects: that every dependency of a package is on nuget.org at the version it names, and that the sources under
 # fable/ compile as a package.  The compiler is the tool of .config/dotnet-tools.json (FW_WASM names another).  The packages cache is the temporary folder's own, so a package of the same
 # version from an earlier run cannot be what is tested.  SMOKE_RESTORE_TRIES (default 1): a release waits for packages that nuget.org does not list yet, 20 seconds a try.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="${1:?usage: smoke-pack.sh <version>}"
+VERSION="${1:?usage: smoke-pack.sh <version> [feed]}"
+LAYERS="${2:+<add key=\"layers\" value=\"$(cd "$2" && pwd)\"/>}"
 shopt -s nullglob
 packages=("$ROOT"/dist/nupkg/*."$VERSION".nupkg)
 (( ${#packages[@]} )) || { echo "no package of version $VERSION in dist/nupkg: bash build/pack.sh $VERSION" >&2; exit 1; }
@@ -18,7 +19,7 @@ export NUGET_PACKAGES="$DIR/packages"
 mkdir "$DIR/app" && cp -r "$ROOT/.config" "$ROOT/global.json" "$DIR/app/"
 cd "$DIR/app"
 cat > nuget.config <<XML
-<configuration><packageSources><clear/><add key="local" value="$ROOT/dist/nupkg"/><add key="nuget.org" value="https://api.nuget.org/v3/index.json"/></packageSources></configuration>
+<configuration><packageSources><clear/><add key="local" value="$ROOT/dist/nupkg"/>$LAYERS<add key="nuget.org" value="https://api.nuget.org/v3/index.json"/></packageSources></configuration>
 XML
 references=""
 for p in "${packages[@]}"; do id="$(basename "$p" ".$VERSION.nupkg")"; references+="    <PackageReference Include=\"$id\" Version=\"[$VERSION]\" />"$'\n'; done
