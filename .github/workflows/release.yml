@@ -1,6 +1,6 @@
 name: Release
 
-# Tagging vX.Y.Z[-suffix] (on main) tests the libraries, packs the portable server layer (FSharp.Wasm.Server, .Server.Host, .Server.Graph), pushes it to nuget.org (the secret NUGET_API_KEY;
+# Tagging vX.Y.Z[-suffix] (on main) tests the libraries, packs the portable server layer (every project of src/ that says IsPackable), pushes it to nuget.org (the secret NUGET_API_KEY;
 # a tag run without it fails) and makes a GitHub release.  The packages name the libraries of fsharp-wasm-core at one version: that release comes first, and the smoke test waits until
 # nuget.org has them.
 # A release is made by "Run workflow" on main with the input `version` (X.Y.Z or X.Y.Z-suffix): the run does everything below and makes the tag v<version> itself, with the GitHub

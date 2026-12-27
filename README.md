@@ -92,7 +92,7 @@ Apache License 2.0 (`LICENSE`, `NOTICE`). The .NET libraries and their tests wer
 
 ## Release
 
-`FSharp.Wasm.Server`, `.Server.Host` and `.Server.Graph` are NuGet packages that carry their sources (under `fable/`), at the platform's version:
+`FSharp.Wasm.Server`, `.Server.Host`, `.Server.Graph` and `.Server.Api` (every project of `src/` that says `IsPackable`) are NuGet packages that carry their sources (under `fable/`), at the platform's version:
 
 ```bash
 bash build/pack.sh <version>          # dist/nupkg/; publishes nothing
