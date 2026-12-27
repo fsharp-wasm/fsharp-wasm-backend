@@ -1,0 +1,110 @@
+name: Release
+
+# Tagging vX.Y.Z[-suffix] (on main) tests the libraries, packs the portable server layer (every project of src/ that says IsPackable), pushes it to nuget.org (the secret NUGET_API_KEY;
+# a tag run without it fails) and makes a GitHub release.  The packages name the libraries of fsharp-wasm-core at one version: that release comes first, and the smoke test waits until
+# nuget.org has them.
+# A release is made by "Run workflow" on main with the input `version` (X.Y.Z or X.Y.Z-suffix): the run does everything below and makes the tag v<version> itself, with the GitHub
+# release, once the packages are pushed (a run that fails before that leaves no tag, and can be run again).  Pushing a tag v<version> on main by hand does the same.
+# Run without a version it is a dry run: everything but the push, the release and the tag, built on the versions the repository names, and the files uploaded as an artifact.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release this version (X.Y.Z or X.Y.Z-suffix) from main, and make its tag v<version>; empty: a dry run that publishes nothing"
+        required: false
+        default: ""
+        type: string
+      fw_version:
+        description: "The release of the platform's libraries these packages are built on; empty: the same as version (a dry run: what the repository names)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: The version, and whether this is a release
+        id: version
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          INPUT_FW: ${{ github.event.inputs.fw_version }}
+          HAS_KEY: ${{ secrets.NUGET_API_KEY != '' }}   # the key itself is given to the push alone
+        run: |
+          semver='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            [[ "$GITHUB_REF_NAME" == v* && "$version" =~ $semver ]] || { echo "::error::$GITHUB_REF_NAME is not vX.Y.Z or vX.Y.Z-suffix"; exit 1; }
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME is not on main: a release is tagged on main"; exit 1; }
+            release=true
+          elif [[ -n "$INPUT_VERSION" ]]; then
+            version="${INPUT_VERSION#v}"
+            [[ "$version" =~ $semver ]] || { echo "::error::'$INPUT_VERSION' is not X.Y.Z or X.Y.Z-suffix"; exit 1; }
+            [[ "$GITHUB_REF" == refs/heads/main ]] || { echo "::error::a release is made from main, not from $GITHUB_REF"; exit 1; }
+            ! git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null 2>&1 || { echo "::error::v$version exists already"; exit 1; }
+            release=true
+          else
+            version="0.0.0-dryrun.${GITHUB_RUN_NUMBER}"
+            release=false
+          fi
+          # a release that publishes nothing is a failed release: stop before anything is built
+          [[ "$release" == false || "$HAS_KEY" == true ]] || { echo "::error::the secret NUGET_API_KEY is not visible to this repository: an organisation secret has to be given access to fsharp-wasm-backend"; exit 1; }
+          fw="${INPUT_FW#v}"
+          [[ -z "$fw" || "$fw" =~ $semver ]] || { echo "::error::'$INPUT_FW' is not X.Y.Z or X.Y.Z-suffix"; exit 1; }
+          { echo "version=$version"; echo "release=$release"; echo "fw=$fw"; } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install wasm-tools
+        env:
+          WASM_TOOLS: 1.263.0
+        run: |
+          curl -sSfL --retry 4 "https://github.com/bytecodealliance/wasm-tools/releases/download/v${WASM_TOOLS}/wasm-tools-${WASM_TOOLS}-x86_64-linux.tar.gz" | tar xz -C "$RUNNER_TEMP"
+          sudo install -m755 "$RUNNER_TEMP/wasm-tools-${WASM_TOOLS}-x86_64-linux/wasm-tools" /usr/local/bin/wasm-tools
+
+      - name: Tests under .NET
+        run: dotnet test FSharp.Wasm.slnx -c Release
+
+      - name: Pack
+        env:
+          FwVersion: ${{ steps.version.outputs.fw }}   # empty: a release is built on the version it is made at, a dry run on what Directory.Build.targets names
+        run: bash build/pack.sh "${{ steps.version.outputs.version }}" ${{ steps.version.outputs.release != 'true' && '--pinned' || '' }}
+
+      - name: Smoke test (the packages as an application takes them)
+        env:
+          SMOKE_RESTORE_TRIES: ${{ steps.version.outputs.release == 'true' && 45 || 1 }}
+        run: bash build/smoke-pack.sh "${{ steps.version.outputs.version }}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nuget-packages
+          path: dist/nupkg/*.nupkg
+
+      # --skip-duplicate: a run that is repeated after a half-way failure pushes only what is missing.
+      - name: Push to nuget.org
+        if: steps.version.outputs.release == 'true'
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: dotnet nuget push "dist/nupkg/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+
+      - name: GitHub release (and its tag, when it is not there yet)
+        if: steps.version.outputs.release == 'true'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          prerelease: ${{ contains(steps.version.outputs.version, '-') }}
+          files: dist/nupkg/*.nupkg

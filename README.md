@@ -50,9 +50,11 @@ F# (GhostTodoCore: the model, the shadow)  ──┬── + FSharp.Wasm.Server.
 | `src/FSharp.Wasm.Server` | the portable layer, in the subset fsharp-wasm compiles: HTTP types, the GGBP wire format (byte for byte the format of `FSharp.Wasm.Protocol`), UTF-8, hex; JSON and number parsing come from `FSharp.Wasm.Data` in fsharp-wasm-core. A client builds on this one |
 | `src/FSharp.Wasm.Server.Graph` | portable too: the patches of the data layer (`FSharp.Wasm.Graph`) as GGBP, and `Replica`, which keeps the places that have one document open in step over any channel that carries bytes. First user: fsharp-wasm-plan-editor (two tabs) |
 | `src/FSharp.Wasm.Server.Host` | what a module that runs on a host needs of it: the imports from the host (`HostImports`), the key-value store, the loop that reads the request and hands over the response. Apart on purpose: a browser has none of these imports |
+| `src/FSharp.Wasm.Server.Api` | an API of `FSharp.Wasm.Api` (fsharp-wasm-core) on the server layer: dispatch to the handlers of the contract, `/openapi.json` |
 | `demos/ghost-todo-core` | what the server and its clients share: the model and its patches (`Todos.fs`) and the client side of the format, the **shadow** (`Shadow.fs`) |
 | `demos/ghost-todo` | the application: the routes and the exports `handle` / `reset` / `idle` (`GhostTodo.fs`); what it persists and why: [docs/persistence.md](docs/persistence.md) |
 | `demos/ghost-todo-canvas` | the canvas client: `Model.fs` (a pure function; the requests it wants are data), `View.fs` (widgets), `GhostTodoCanvas.fs` (the exports; where the requests are made), `web/index.html` (the page) |
+| `demos/api-todo` | a typed API: one `Contract.fs` for the server module, the page in a browser and a .NET program (`tests/e2e/api.mjs`). Outside `FSharp.Wasm.slnx` and CI until a release has `FSharp.Wasm.Api`: build it against the latest state (`tools/fw/latest.sh` of the core) |
 | `build/` | `build.sh` compiles a module to `dist/` (`--module server`, the default: `GhostTodo.wasm`, string ABI exports; `--module canvas`: `GhostTodoCanvas.wasm` and `dist/canvas/`, the page with its runtime, to be served at `/canvas/`); `wasm-tools` must be on the PATH |
 | `tests/FSharp.Wasm.Server.Tests` | 81 tests (2026-12-24) of the portable layer against the .NET reference, the application, the shadow, the canvas client and the platform table |
 | `tests/e2e/canvas.mjs` | the canvas client in Chromium against the real module on the host of fsharp-wasm-edge |
@@ -87,6 +89,18 @@ where a platform hands it over precompiled (Cloudflare Workers, Vercel Edge); `b
 
 Apache License 2.0 (`LICENSE`, `NOTICE`). The .NET libraries and their tests were written as a specification (the branch
 `copilot/fsharp-wasmgc-backend-library-spec` of the former repository); the portable layer, the demo, the adapters and the matrix are new.
+
+## Release
+
+`FSharp.Wasm.Server`, `.Server.Host`, `.Server.Graph` and `.Server.Api` (every project of `src/` that says `IsPackable`) are NuGet packages that carry their sources (under `fable/`), at the platform's version:
+
+```bash
+bash build/pack.sh <version>          # dist/nupkg/; publishes nothing
+bash build/smoke-pack.sh <version>    # a new program takes all of them, restored from there and nuget.org, and compiles to WebAssembly GC
+```
+
+[release.yml](.github/workflows/release.yml) publishes them: "Run workflow" on `main` with the version (after the release of fsharp-wasm-core they are built on), or without one for a dry run.
+It needs the organisation secret `NUGET_API_KEY` to be given to this repository.
 
 ## Contributing
 
