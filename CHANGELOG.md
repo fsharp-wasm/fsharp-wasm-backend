@@ -4,6 +4,9 @@ All notable changes to this repository are documented here (newest first).
 
 ## [Unreleased]
 
+- 2026-12-29: **a module can call out** (#16): `Host.send` (verb, url, headers, body, continuation — the shape of `FSharp.Wasm.Api.Transport`) and `Host.random`, with `Host.serve` for a handler that replies
+  from a continuation; such a module exports `resume` and `forget`. The host sends after the call has returned and serves other requests meanwhile; a continuation runs again when the write of its turn
+  lost. `demos/probe` (`--module probe`, 70 185 bytes, exports ABI) is what fsharp-wasm-edge checks on its eight targets: 10/10 each, identical answers. A module that calls neither imports neither.
 - 2026-12-26: **typed APIs**: `FSharp.Wasm.Server.Api` serves an API of `FSharp.Wasm.Api`; `demos/api-todo` shares one contract between the module on a host, its page and a .NET program
   (`build/build.sh --module api`, `--module api-web`; `tests/e2e/api.mjs`, run against the latest state of the layers: ApiTodo.wasm 198 709 bytes, ApiTodoWeb.wasm 311 837 bytes, uncompressed). Not in CI yet:
   `FSharp.Wasm.Api` is not in a released `FwVersion`.

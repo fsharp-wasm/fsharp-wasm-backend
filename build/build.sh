@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # build.sh — compile a demo of this repository to WebAssembly GC:  dist/<Name>.wasm
 #
-#   bash build/build.sh [--module server|canvas|api|api-web] [--out dist]
+#   bash build/build.sh [--module server|canvas|api|api-web|probe] [--out dist]
 #
 #   server (default)  demos/ghost-todo         -> GhostTodo.wasm        the Ghost Todo, run by a host (fsharp-wasm-edge).  Its strings cross the host boundary in the
 #                     Exports ABI (WASMGC_STRING_ABI=exports): the module imports no `wasm:js-string`, so it also runs where a module is precompiled
@@ -9,6 +9,7 @@
 #   canvas            demos/ghost-todo-canvas -> GhostTodoCanvas.wasm   the client with widgets on a canvas, run by a browser (runtime/boot.js, which compiles it with
 #                     the JS String Builtins).  Its glue is the npm package @fsharp-wasm/runtime (`npm install` once).
 #   api               demos/api-todo/server     -> ApiTodo.wasm         a typed API (FSharp.Wasm.Api) on a host, Exports ABI as above.
+#   probe             demos/probe               -> Probe.wasm           outbound requests and random bytes, for the checks of a host.  Exports ABI.
 #   api-web           demos/api-todo/web        -> dist/api-web/        its page in a browser.  Both need FSharp.Wasm.Api, which no release has yet: eval "$(bash ../fsharp-wasm-core/tools/fw/latest.sh --export)"
 # The compiler is the .NET tool of .config/dotnet-tools.json (FSharp.Wasm.Cli, command `fsharp-wasm`), restored here; FW_WASM names another (tools/fw/latest.sh sets it for a checkout of the compiler).
 # `wasm-tools` must be on the PATH.
@@ -31,7 +32,8 @@ case $MODULE in
   canvas)  PROJECT="$ROOT/demos/ghost-todo-canvas"; NAME=GhostTodoCanvas; PAGE=canvas ;;
   api)     PROJECT="$ROOT/demos/api-todo/server";   NAME=ApiTodo;         HOSTED=1 ;;
   api-web) PROJECT="$ROOT/demos/api-todo/web";      NAME=ApiTodoWeb;      PAGE=api-web ;;
-  *) echo "unknown module: $MODULE (server, canvas, api or api-web)" >&2; exit 1 ;;
+  probe)   PROJECT="$ROOT/demos/probe";             NAME=Probe;           HOSTED=1 ;;
+  *) echo "unknown module: $MODULE (server, canvas, api, api-web or probe)" >&2; exit 1 ;;
 esac
 [[ -z "${HOSTED:-}" ]] || export WASMGC_STRING_ABI=exports
 command -v wasm-tools >/dev/null || { echo "wasm-tools not found (cargo install wasm-tools)" >&2; exit 1; }

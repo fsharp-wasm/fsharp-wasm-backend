@@ -47,6 +47,19 @@ module HostImports =
     [<Import("requestIdle", "runtime/server.js")>]
     let requestIdle () : unit = nativeOnly
 
+    /// A request of the module's own.  Headers as `reqHeaders` gives them.  The host sends it once `handle` or `resume` has returned, and calls `resume id` with the answer.
+    [<Import("send", "runtime/server.js")>]
+    let send (id: int) (verb: string) (url: string) (headers: string) (body: string) : unit = nativeOnly
+    /// The status of the answer being delivered; 0: nobody answered.
+    [<Import("netStatus", "runtime/server.js")>]
+    let netStatus () : int = nativeOnly
+    /// The text of the answer being delivered; for status 0, why there is none.
+    [<Import("netBody", "runtime/server.js")>]
+    let netBody () : string = nativeOnly
+    /// `count` bytes of the platform's cryptographic generator, as lower-case hexadecimal.
+    [<Import("randomHex", "runtime/server.js")>]
+    let randomHex (count: int) : string = nativeOnly
+
     /// Where this module runs: "node", "bun", "deno", "cloudflare-workers", "vercel-edge", …
     [<Import("hostName", "runtime/server.js")>]
     let hostName () : string = nativeOnly
@@ -62,7 +75,14 @@ type Store =
       Put: string -> string -> unit
       Delete: string -> unit }
 
+/// What became of a request the module sent: the status and the text of the answer, or why there is none.
+type Answer = Result<int * string, string>
+
 module Host =
+    /// The continuations of what was sent and whose exchange is not over, by the number the host answers with.
+    let mutable private waiting : Map<int, Answer -> unit> = Map.empty
+    let mutable private sent : int = 0
+
     /// The store of the host: what the platform provides (Durable Object storage, Deno KV, a file, memory).
     let store : Store =
         { Get = fun key -> (match HostImports.storeGet key with | "" -> None | v -> Some v)
@@ -72,6 +92,37 @@ module Host =
     /// Ask the host to call the module's `idle` export after this request: work that need not make the request wait, such as folding what was persisted into a checkpoint.
     /// The host runs it after the response, one task at a time with the requests (the module has one state); a host that cannot (an older one) simply does not.
     let requestIdle () : unit = HostImports.requestIdle ()
+
+    /// A request of the module's own: `verb`, `url`, headers, body, and what to do with the answer.  It has the shape of a transport (`FSharp.Wasm.Api.Transport`),
+    /// so what takes one runs in a module.  A module is synchronous: the continuation runs in a later turn, so the handler must be a `serve` handler that replies
+    /// from inside it, and the module must export `resume` (and `forget`).  A redirect is not followed.  What it reads from the store it reads in the
+    /// continuation: other requests ran in between.  A continuation runs again when the write of its turn lost against another instance, so what it keeps
+    /// between two answers must not count the calls.  What is sent by the turn that replies does not leave.
+    let send (verb: string) (url: string) (headers: (string * string) list) (body: string) (continue': Answer -> unit) : unit =
+        // one line a name, one a value: a break inside would make a second header of the rest
+        let line (text: string) = if text.IndexOf('\n') < 0 && text.IndexOf('\r') < 0 then text else failwith "a header holds a line break"
+        let packed = headers |> List.map (fun (name, value) -> line name + "\n" + line value) |> String.concat "\n"
+        sent <- sent + 1
+        waiting <- Map.add sent continue' waiting
+        HostImports.send sent verb url packed body
+
+    /// The answer to what was sent as `id` has arrived — what the exported `resume` of a module does.
+    let resume (id: int) : unit =
+        match Map.tryFind id waiting with
+        | Some continue' ->
+            match HostImports.netStatus () with
+            | 0 -> continue' (Error(HostImports.netBody ()))
+            | status -> continue' (Ok(status, HostImports.netBody ()))
+        | None -> ()
+
+    /// The exchange that sent `id` is over — what the exported `forget` of a module does.  The continuation stays until then: a turn whose write lost runs again.
+    let forget (id: int) : unit = waiting <- Map.remove id waiting
+
+    /// `count` (at most 65536) random bytes fit for keys, states and nonces.
+    let random (count: int) : byte[] =
+        match Hex.decode (HostImports.randomHex count) with
+        | Some bytes when bytes.Length = count -> bytes
+        | _ -> failwith "the host gave no random bytes"
 
     let private parseHeaders (raw: string) : (string * string) list =
         let parts = raw.Split('\n')
@@ -96,5 +147,8 @@ module Host =
             for x in b do HostImports.resByte (int x)
             HostImports.resBytesEnd ()
 
+    /// Read the request and run an application that replies when it is ready, after what it has to `send` — what the exported `handle` of such a module does.
+    let serve (app: Request -> (Response -> unit) -> unit) : unit = app (request ()) respond
+
     /// Read the request, run the application, hand over the response — what the exported `handle` of a module does.
-    let run (app: Request -> Response) : unit = respond (app (request ()))
+    let run (app: Request -> Response) : unit = serve (fun request reply -> reply (app request))
