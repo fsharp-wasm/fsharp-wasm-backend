@@ -7,7 +7,7 @@ on:
 
 env:
   # the host the module is tested against: fsharp-wasm-edge at a fixed revision (the module and the host are developed apart)
-  EDGE_REF: 30e817a728f5503bfd64f07cce226a2932c25e0d
+  EDGE_REF: b9e5aa42121ea525c8064dae73b9311c40063585
 
 jobs:
   # The .NET libraries (the reference) and the portable layer with its tests.
@@ -95,14 +95,22 @@ jobs:
       - name: The glue of the latest runtime
         if: matrix.fw == 'latest'
         run: bash "$RUNNER_TEMP/fw/fsharp-wasm-core/tools/fw/latest.sh" link
-      - name: The module on every platform
+      # demos/probe: outbound requests and random bytes, which the host's checks call for on every platform
+      - name: Build Probe.wasm
+        run: bash build/build.sh --module probe
+      # Vercel and Netlify keep their state in Redis: the checks run on a real one (the image's package index can be behind the mirror: update it first)
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends redis-server
+      - name: The modules on every platform
         working-directory: edge
         env:
           GHOST_WASM: ${{ github.workspace }}/dist/GhostTodo.wasm
+          PROBE_WASM: ${{ github.workspace }}/dist/Probe.wasm
         run: |
           npm ci
           node build/package.mjs
           node tests/platforms/run.mjs
+          node tests/host/outbound.mjs "$PROBE_WASM"
+          node tests/platforms/probe.mjs
 
       # one locked Playwright (the one of package.json) for the browser and the tests; the host's core and the module serve the API, the page of the canvas client is served beside it
       - name: The glue of the latest runtime
