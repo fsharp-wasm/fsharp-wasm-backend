@@ -4,6 +4,7 @@ All notable changes to this repository are documented here (newest first).
 
 ## [Unreleased]
 
+- 2026-12-29: **`Host.verify`** (fsharp-wasm-auth#1): a module asks the platform's Web Crypto whether an RS256 or ES256 signature holds; answered through `resume` like `send`. `demos/probe` has `/verify`.
 - 2026-12-29: **a module can call out** (#16): `Host.send` (verb, url, headers, body, continuation — the shape of `FSharp.Wasm.Api.Transport`) and `Host.random`, with `Host.serve` for a handler that replies
   from a continuation; such a module exports `resume` and `forget`. The host sends after the call has returned and serves other requests meanwhile; a continuation runs again when the write of its turn
   lost. `demos/probe` (`--module probe`, 70 185 bytes, exports ABI) is what fsharp-wasm-edge checks on its eight targets: 10/10 each, identical answers. A module that calls neither imports neither.
