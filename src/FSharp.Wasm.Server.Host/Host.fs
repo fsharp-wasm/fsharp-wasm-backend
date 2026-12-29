@@ -50,6 +50,9 @@ module HostImports =
     /// A request of the module's own.  Headers as `reqHeaders` gives them.  The host sends it once `handle` or `resume` has returned, and calls `resume id` with the answer.
     [<Import("send", "runtime/server.js")>]
     let send (id: int) (verb: string) (url: string) (headers: string) (body: string) : unit = nativeOnly
+    /// Whether a signature holds, by the platform's cryptography; answered like a `send`, with the body "true" or "false".
+    [<Import("verify", "runtime/server.js")>]
+    let verify (id: int) (algorithm: string) (jwk: string) (signed: string) (signature: string) : unit = nativeOnly
     /// The status of the answer being delivered; 0: nobody answered.
     [<Import("netStatus", "runtime/server.js")>]
     let netStatus () : int = nativeOnly
@@ -93,6 +96,12 @@ module Host =
     /// The host runs it after the response, one task at a time with the requests (the module has one state); a host that cannot (an older one) simply does not.
     let requestIdle () : unit = HostImports.requestIdle ()
 
+    /// Hand something to the host, under a number of its own, with what to do with its answer.
+    let private later (issue: int -> unit) (continue': Answer -> unit) : unit =
+        sent <- sent + 1
+        waiting <- Map.add sent continue' waiting
+        issue sent
+
     /// A request of the module's own: `verb`, `url`, headers, body, and what to do with the answer.  It has the shape of a transport (`FSharp.Wasm.Api.Transport`),
     /// so what takes one runs in a module.  A module is synchronous: the continuation runs in a later turn, so the handler must be a `serve` handler that replies
     /// from inside it, and the module must export `resume` (and `forget`).  A redirect is not followed.  What it reads from the store it reads in the
@@ -102,9 +111,15 @@ module Host =
         // one line a name, one a value: a break inside would make a second header of the rest
         let line (text: string) = if text.IndexOf('\n') < 0 && text.IndexOf('\r') < 0 then text else failwith "a header holds a line break"
         let packed = headers |> List.map (fun (name, value) -> line name + "\n" + line value) |> String.concat "\n"
-        sent <- sent + 1
-        waiting <- Map.add sent continue' waiting
-        HostImports.send sent verb url packed body
+        later (fun id -> HostImports.send id verb url packed body) continue'
+
+    /// Whether `signature` (base64url) over the text `signed` is that of the public key `jwk` under `algorithm` (`RS256`, `ES256`); `Error`: it could not be asked.
+    /// The platform's Web Crypto does it, and it is asynchronous: what `send` says about continuations holds here too.  It has the shape of
+    /// `Verify` of `FSharp.Wasm.Auth`.
+    let verify (algorithm: string) (jwk: string) (signed: string) (signature: string) (continue': Result<bool, string> -> unit) : unit =
+        later
+            (fun id -> HostImports.verify id algorithm jwk signed signature)
+            (fun answer -> continue' (answer |> Result.map (fun (_, body) -> body = "true")))
 
     /// The answer to what was sent as `id` has arrived — what the exported `resume` of a module does.
     let resume (id: int) : unit =

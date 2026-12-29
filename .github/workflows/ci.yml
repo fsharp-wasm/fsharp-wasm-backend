@@ -7,7 +7,7 @@ on:
 
 env:
   # the host the module is tested against: fsharp-wasm-edge at a fixed revision (the module and the host are developed apart)
-  EDGE_REF: b9e5aa42121ea525c8064dae73b9311c40063585
+  EDGE_REF: a31dfcf5db22584abcd34b169164683686c31844
 
 jobs:
   # The .NET libraries (the reference) and the portable layer with its tests.

@@ -1,5 +1,6 @@
-/// The module that becomes Probe.wasm: what a module can ask of its host beyond the request and the store — requests of its own and random bytes — as routes
-/// that the checks of fsharp-wasm-edge read, on every platform (tests/platforms/probe.mjs, tests/host/outbound.mjs).  A POST body is one address a line.
+/// The module that becomes Probe.wasm: what a module can ask of its host beyond the request and the store — requests of its own, random bytes, signatures — as routes
+/// that the checks of fsharp-wasm-edge read, on every platform (tests/platforms/probe.mjs, tests/host/outbound.mjs).  A POST body is one address a line
+/// (`/verify`: algorithm, key, what was signed, signature).
 module Probe
 
 open FSharp.Wasm.Data
@@ -37,6 +38,13 @@ let private app (request: Request) (reply: Response -> unit) =
     | "/healthz" -> reply (Http.text 200 "ok")
     | "/random" -> reply (Http.text 200 (Hex.encode (Host.random 32)))
     | "/line-break" -> Host.send "GET" request.Body [ "x-probe", "yes\nauthorization: stolen" ] "" (fun _ -> reply (Http.text 200 "sent"))
+    | "/verify" ->
+        match request.Body.Split('\n') with
+        | [| algorithm; jwk; signed; signature |] ->
+            Host.verify algorithm jwk signed signature (function
+                | Ok holds -> reply (Http.text 200 (if holds then "true" else "false"))
+                | Error reason -> reply (Http.text 200 ("unreachable " + reason)))
+        | _ -> reply Http.notFound
     | "/in-turn" when not urls.IsEmpty -> inTurn urls [] answered
     | "/at-once" when not urls.IsEmpty -> atOnce urls answered
     | _ -> reply Http.notFound
