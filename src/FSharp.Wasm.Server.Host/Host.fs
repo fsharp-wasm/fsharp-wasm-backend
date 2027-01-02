@@ -58,6 +58,14 @@ module HostImports =
     let secretSeal (id: int) (name: string) (plain: string) : unit = nativeOnly
     [<Import("secretOpen", "runtime/server.js")>]
     let secretOpen (id: int) (name: string) (``sealed``: string) : unit = nativeOnly
+    /// As `send`, with headers whose values the host opens: `secrets` is "header\nprefix\nname\nsealed" once per secret.
+    [<Import("sendSecret", "runtime/server.js")>]
+    let sendSecret (id: int) (verb: string) (url: string) (headers: string) (body: string) (secrets: string) : unit = nativeOnly
+    /// HMAC-SHA-256 with a sealed key that the host opens and keeps: the signature (base64url), and whether one holds ("true" or "false").
+    [<Import("secretSign", "runtime/server.js")>]
+    let secretSign (id: int) (name: string) (``sealed``: string) (signed: string) : unit = nativeOnly
+    [<Import("secretVerify", "runtime/server.js")>]
+    let secretVerify (id: int) (name: string) (``sealed``: string) (signed: string) (signature: string) : unit = nativeOnly
     /// The status of the answer being delivered; 0: nobody answered.
     [<Import("netStatus", "runtime/server.js")>]
     let netStatus () : int = nativeOnly
@@ -86,6 +94,14 @@ type Store =
 /// What became of a request the module sent: the status and the text of the answer, or why there is none.
 type Answer = Result<int * string, string>
 
+/// A header whose value the program does not see: `Header: Prefix` followed by what is sealed under `Name`, opened by the host for the origin that
+/// the name carries (`SecretName.forSending` of `FSharp.Wasm.Secrets`).
+type SecretHeader =
+    { Header: string
+      Prefix: string
+      Name: string
+      Sealed: string }
+
 module Host =
     /// The continuations of what was sent and whose exchange is not over, by the number the host answers with.
     let mutable private waiting : Map<int, Answer -> unit> = Map.empty
@@ -107,16 +123,28 @@ module Host =
         waiting <- Map.add sent continue' waiting
         issue sent
 
+    // one line a part: a break inside would make a second part of the rest
+    let private lines (parts: string list) : string =
+        let line (text: string) = if text.IndexOf('\n') < 0 && text.IndexOf('\r') < 0 then text else failwith "a header holds a line break"
+        parts |> List.map line |> String.concat "\n"
+
+    let private packed (headers: (string * string) list) : string = lines [ for name, value in headers do name; value ]
+
     /// A request of the module's own: `verb`, `url`, headers, body, and what to do with the answer.  It has the shape of a transport (`FSharp.Wasm.Api.Transport`),
     /// so what takes one runs in a module.  A module is synchronous: the continuation runs in a later turn, so the handler must be a `serve` handler that replies
     /// from inside it, and the module must export `resume` (and `forget`).  A redirect is not followed.  What it reads from the store it reads in the
     /// continuation: other requests ran in between.  A continuation runs again when the write of its turn lost against another instance, so what it keeps
     /// between two answers must not count the calls.  What is sent by the turn that replies does not leave.
     let send (verb: string) (url: string) (headers: (string * string) list) (body: string) (continue': Answer -> unit) : unit =
-        // one line a name, one a value: a break inside would make a second header of the rest
-        let line (text: string) = if text.IndexOf('\n') < 0 && text.IndexOf('\r') < 0 then text else failwith "a header holds a line break"
-        let packed = headers |> List.map (fun (name, value) -> line name + "\n" + line value) |> String.concat "\n"
-        later (fun id -> HostImports.send id verb url packed body) continue'
+        let plain = packed headers
+        later (fun id -> HostImports.send id verb url plain body) continue'
+
+    /// `send` with headers that the host fills from sealed values: the program passes them on and never holds the plain text.  A secret goes to the
+    /// origin of its name over https, or the request does not leave; why it did not never holds anything of a value.
+    let sendWith (secrets: SecretHeader list) (verb: string) (url: string) (headers: (string * string) list) (body: string) (continue': Answer -> unit) : unit =
+        let plain = packed headers
+        let hidden = lines [ for s in secrets do s.Header; s.Prefix; s.Name; s.Sealed ]
+        later (fun id -> HostImports.sendSecret id verb url plain body hidden) continue'
 
     /// Whether `signature` (base64url) over the text `signed` is that of the public key `jwk` under `algorithm` (`RS256`, `ES256`); `Error`: it could not be asked.
     /// The platform's Web Crypto does it, and it is asynchronous: what `send` says about continuations holds here too.  It has the shape of
@@ -137,6 +165,14 @@ module Host =
     /// The plain text of what `seal` made under the same `name`, for the use at hand: do not store it, log it or put it in a response.
     let unseal (name: string) (``sealed``: string) (continue': Result<string, string> -> unit) : unit =
         text (fun id -> HostImports.secretOpen id name ``sealed``) continue'
+
+    /// The HMAC-SHA-256 signature (base64url) of `signed` with the key sealed under `name` (`SecretName.forSigning`), which stays in the host.
+    let secretSign (name: string) (``sealed``: string) (signed: string) (continue': Result<string, string> -> unit) : unit =
+        text (fun id -> HostImports.secretSign id name ``sealed`` signed) continue'
+
+    /// Whether `signature` is that of `signed` under the same key.
+    let secretVerify (name: string) (``sealed``: string) (signed: string) (signature: string) (continue': Result<bool, string> -> unit) : unit =
+        text (fun id -> HostImports.secretVerify id name ``sealed`` signed signature) (Result.map ((=) "true") >> continue')
 
     /// The answer to what was sent as `id` has arrived — what the exported `resume` of a module does.
     let resume (id: int) : unit =

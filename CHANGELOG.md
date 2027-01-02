@@ -4,6 +4,9 @@ All notable changes to this repository are documented here (newest first).
 
 ## [Unreleased]
 
+- 2027-01-02: **`Host.sendWith`, `Host.secretSign`, `Host.secretVerify`** (fsharp-wasm-core#57): the host puts a sealed credential into a header and signs and checks with a sealed key; the module never holds the
+  plain value. `demos/probe` has `/send-with`, `/sign` and `/check`. Needs a host with `sendSecret` (fsharp-wasm-edge).
+
 ## [0.2.12-preview] - 2027-01-02
 
 ### Added
