@@ -53,6 +53,11 @@ module HostImports =
     /// Whether a signature holds, by the platform's cryptography; answered like a `send`, with the body "true" or "false".
     [<Import("verify", "runtime/server.js")>]
     let verify (id: int) (algorithm: string) (jwk: string) (signed: string) (signature: string) : unit = nativeOnly
+    /// A text sealed, and opened again, under the host's secret keys and bound to `name`; answered like a `send`, with the result as the body (status 0: why not).
+    [<Import("secretSeal", "runtime/server.js")>]
+    let secretSeal (id: int) (name: string) (plain: string) : unit = nativeOnly
+    [<Import("secretOpen", "runtime/server.js")>]
+    let secretOpen (id: int) (name: string) (``sealed``: string) : unit = nativeOnly
     /// The status of the answer being delivered; 0: nobody answered.
     [<Import("netStatus", "runtime/server.js")>]
     let netStatus () : int = nativeOnly
@@ -120,6 +125,18 @@ module Host =
         later
             (fun id -> HostImports.verify id algorithm jwk signed signature)
             (fun answer -> continue' (answer |> Result.map (fun (_, body) -> body = "true")))
+
+    let private text (issue: int -> unit) (continue': Result<string, string> -> unit) : unit =
+        later issue (fun answer -> continue' (answer |> Result.map snd))
+
+    /// `plain` sealed under the host's secret keys (`FW_SECRET_KEYS`) and bound to `name`: what the program stores instead of the value.  Answered like a `send`, and
+    /// counted with them against what one request may send.  With `unseal` the `Cipher` of `FSharp.Wasm.Secrets` (fsharp-wasm-core docs/sealing.md).
+    let seal (name: string) (plain: string) (continue': Result<string, string> -> unit) : unit =
+        text (fun id -> HostImports.secretSeal id name plain) continue'
+
+    /// The plain text of what `seal` made under the same `name`, for the use at hand: do not store it, log it or put it in a response.
+    let unseal (name: string) (``sealed``: string) (continue': Result<string, string> -> unit) : unit =
+        text (fun id -> HostImports.secretOpen id name ``sealed``) continue'
 
     /// The answer to what was sent as `id` has arrived — what the exported `resume` of a module does.
     let resume (id: int) : unit =

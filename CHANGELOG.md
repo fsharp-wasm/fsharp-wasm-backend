@@ -4,6 +4,7 @@ All notable changes to this repository are documented here (newest first).
 
 ## [Unreleased]
 
+- 2027-01-02: **`Host.seal` and `Host.unseal`** (fsharp-wasm-core#57): a secret is sealed and opened by the host under keys the module never sees; together they are the `Cipher` of `FSharp.Wasm.Secrets`. `demos/probe` has `/seal` and `/open`. Needs a host with `secretSeal` (fsharp-wasm-edge).
 - 2026-12-29: **`Host.verify`** (fsharp-wasm-auth#1): a module asks the platform's Web Crypto whether an RS256 or ES256 signature holds; answered through `resume` like `send`. `demos/probe` has `/verify`.
 - 2026-12-29: **a module can call out** (#16): `Host.send` (verb, url, headers, body, continuation — the shape of `FSharp.Wasm.Api.Transport`) and `Host.random`, with `Host.serve` for a handler that replies
   from a continuation; such a module exports `resume` and `forget`. The host sends after the call has returned and serves other requests meanwhile; a continuation runs again when the write of its turn
